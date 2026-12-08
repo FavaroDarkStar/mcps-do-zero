@@ -1,150 +1,120 @@
-# @erickwendel/ciphersuite-mcp
+# mcps-do-zero
 
-An [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server that provides AES-256-CBC encryption and decryption tools, a resource describing the algorithm, and ready-to-use prompts — all runnable directly inside VS Code Copilot Chat.
+Projeto de estudos da pós-graduação em **Engenharia de Software com IA Aplicada** (UniPDS), disciplina **Model Context Protocol (MCP)**, **módulo 4**.
 
----
+No material da disciplina, este módulo é a Unidade 4, *CypherSuite MCP: desenvolvendo servidores MCP do zero*. O ponto de partida foi o template da aula. O que está neste repositório é o servidor concluído em aula: tools, resource, prompt, testes com um cliente MCP e uso no editor.
 
-## What it does
+## O que o servidor faz
 
-| Capability | Name | Description |
+Servidor MCP local, em stdio, que cifra e decifra texto com AES-256-CBC.
+
+| Capacidade | Nome | Descrição |
 |---|---|---|
-| 🔧 Tool | `encrypt_message` | Encrypts any plain-text message with a passphrase |
-| 🔧 Tool | `decrypt_message` | Decrypts a previously encrypted message with the same passphrase |
-| 📄 Resource | `encryption://info` | Returns details about the algorithm, key derivation, and output format |
-| 💬 Prompt | `encrypt_message_prompt` | Pre-built prompt that asks the agent to encrypt a message |
-| 💬 Prompt | `decrypt_message_prompt` | Pre-built prompt that asks the agent to decrypt a message |
+| Tool | `encrypt_message` | Cifra um texto com uma passphrase |
+| Tool | `decrypt_message` | Decifra um texto cifrado com a mesma passphrase |
+| Resource | `encryption://info` | Descreve o algoritmo, a derivação da chave e o formato da saída |
+| Prompt | `encrypt_message_prompt` | Pede ao agente para cifrar uma mensagem usando a tool |
 
-### How encryption works
+### Como a criptografia funciona
 
-- **Algorithm**: AES-256-CBC
-- **Key derivation**: `scrypt(passphrase, fixedSalt, 32)` — you pass any passphrase string; the server derives a strong 32-byte key automatically
-- **Output format**: `<IV in hex>:<ciphertext in hex>` — keep the full string to decrypt later
-- **IV**: a fresh random 16-byte IV is generated on every encryption call, so the same message encrypted twice produces different output
+- **Algoritmo:** AES-256-CBC
+- **Derivação da chave:** `scrypt(passphrase, salt fixo, 32)`. Qualquer passphrase vira uma chave de 32 bytes
+- **Formato:** `<IV em hex>:<ciphertext em hex>`. Guarde a string inteira para decifrar
+- **IV:** 16 bytes aleatórios a cada cifragem. A mesma mensagem cifrada duas vezes produz saídas diferentes
 
----
+## Requisitos
 
-## Prerequisites
+- Node.js v24.14.0 (campo `engines` do `package.json`)
+- O TypeScript roda direto no Node, sem etapa de build
 
-- **Node.js v24+** (see `engines` in `package.json`)
-
----
-
-## Installation
+## Instalação
 
 ```bash
 npm install
 ```
 
-No build step is needed — the server runs TypeScript directly via Node.js native TypeScript support.
+## Usar no Cursor
 
----
+A configuração do projeto já está em `.cursor/mcp.json`. Abra a pasta `05-mcps-do-zero-template` como workspace. Em **Customize → MCPs**, o servidor `ciphersuite-mcp` deve aparecer ligado.
 
-## Using in VS Code
+No chat do agente:
 
-### 1. Add the MCP server configuration
+```text
+Encripte a mensagem "Hello, World!" com a chave "my-secret-key"
+```
 
-Create (or open) `.vscode/mcp.json` in your workspace and add:
+```text
+Descriptografe esta mensagem: <iv>:<ciphertext> com a chave "my-secret-key"
+```
+
+```text
+Mostre o resource encryption://info
+```
+
+Os imports do SDK usam o sufixo `.js` (`@modelcontextprotocol/sdk/server/stdio.js`). O mapa de exports do pacote não completa essa extensão, e o Node não a inventa.
+
+## Usar no VS Code
+
+A aula também conecta o servidor pelo Copilot Chat. Crie `.vscode/mcp.json` na raiz do projeto:
 
 ```json
 {
   "servers": {
     "ciphersuite-mcp": {
       "command": "node",
-      "args": ["--experimental-strip-types", "ABSOLUTE_PATH_TO_PROJECT/src/index.ts"]
+      "args": [
+        "--experimental-strip-types",
+        "CAMINHO_ABSOLUTO_DO_PROJETO/src/index.ts"
+      ]
     }
   }
 }
 ```
 
-or via npm
-```json
-{
-  "servers": {
-    "ciphersuite-mcp": {
-      "command": "npx",
-      "args": ["-y", "@erickwendel/ciphersuite-mcp"]
-    }
-  }
-}
-```
+Recarregue a janela e use o chat em modo Agent com os mesmos pedidos acima.
 
-> **Tip:** You can also add this server to your user-level MCP config at `~/.vscode/mcp.json` to make it available in every workspace.
-
-### 2. Reload VS Code
-
-Open the Command Palette (`Cmd+Shift+P`) and run **Developer: Reload Window** (or just restart VS Code).
-
-### 3. Use it in Copilot Chat
-
-Open Copilot Chat (Agent mode) and try:
-
-```
-Encrypt the message "Hello, World!" using the passphrase "my-secret-key"
-```
-
-```
-Decrypt this message: a3f1...:<ciphertext> using the passphrase "my-secret-key"
-```
-
-```
-Show me the encryption://info resource
-```
-
-The agent will automatically call the appropriate tool and return the result.
-
----
-
-## Running the MCP Inspector
-
-The MCP Inspector lets you explore and test all tools, resources, and prompts interactively in a browser UI:
+## MCP Inspector
 
 ```bash
 npm run mcp:inspect
 ```
 
-This opens the inspector at `http://localhost:5173` and connects it to the running server.
+Abre o inspector em `http://localhost:5173`, já conectado ao servidor, para exercitar tools, resources e prompts.
 
----
-
-## Running tests
+## Testes
 
 ```bash
-# Run all tests once
 npm test
+```
 
-# Run tests in watch mode (with debugger)
+```bash
 npm run test:dev
 ```
 
-The test suite covers:
+O cliente de teste sobe o servidor por stdio. A suíte cobre:
 
-- Encrypting a message
-- Decrypting a message with the correct passphrase
-- Listing and reading the `encryption://info` resource
-- Fetching both prompts
-- Error: decrypting with the wrong passphrase
-- Error: decrypting a malformed ciphertext
+- cifrar uma mensagem
+- decifrar com a mesma passphrase e obter o texto original
+- listar o resource `encryption://info`
+- buscar o prompt `encrypt_message_prompt`
 
----
+## Estrutura
 
-## Project structure
-
-```
-src/
-  index.ts   # Entry point — connects the server to stdio transport
-  mcp.ts     # All tools, resources, and prompts are registered here
-tests/
-  mcp.test.ts
+```text
+.cursor/mcp.json    configuração do servidor no Cursor
+src/index.ts        sobe o servidor no transporte stdio
+src/mcp.ts          tools, resource e prompt
+src/service.ts      AES-256-CBC com scrypt
+tests/helpers.ts    cliente MCP usado nos testes
+tests/mcp.test.ts   testes das tools, do resource e do prompt
 ```
 
----
+## Scripts
 
-## Available scripts
-
-| Script | Description |
+| Script | Descrição |
 |---|---|
-| `npm start` | Start the server (used by MCP clients) |
-| `npm run dev` | Start with file-watch and Node.js inspector |
-| `npm test` | Run all tests |
-| `npm run test:dev` | Run tests in watch mode |
-| `npm run mcp:inspect` | Open the MCP Inspector UI |
+| `npm start` | Sobe o servidor (uso pelos clientes MCP) |
+| `npm run dev` | Sobe com watch e inspector do Node |
+| `npm test` | Roda os testes uma vez |
+| `npm run test:dev` | Roda os testes em watch, com debugger |
+| `npm run mcp:inspect` | Abre o MCP Inspector |
